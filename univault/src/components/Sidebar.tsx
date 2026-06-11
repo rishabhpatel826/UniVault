@@ -7,7 +7,7 @@ import {
   Briefcase,
   User,
   LogOut,
-  Sparkles,
+  Shield,
   X
 } from 'lucide-react';
 import type { NavSection, UserProfile } from '../types';
@@ -80,15 +80,12 @@ const SidebarContent: React.FC<{
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-3">
           <div className="relative w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-tr from-indigo-500 to-purple-500 shadow-lg shadow-indigo-500/25">
-            <Sparkles size={18} className="text-white animate-pulse" />
+            <Shield size={18} className="text-white" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-slate-100 tracking-wide">
+            <h2 className="text-base font-extrabold text-slate-100 tracking-wide leading-none">
               UniVault
             </h2>
-            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider leading-none mt-0.5">
-              Hub
-            </p>
           </div>
         </div>
         {onCloseMobile && (
