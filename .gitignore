@@ -1,0 +1,13 @@
+# Root gitignore
+univault/node_modules/
+univault/dist/
+univault/.env
+univault/.env.local
+
+univault-backend/node_modules/
+univault-backend/dist/
+univault-backend/.env
+univault-backend/.env.local
+
+*.log
+.DS_Store
