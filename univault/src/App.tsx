@@ -9,6 +9,7 @@ import ExpenseTracker from './components/ExpenseTracker';
 import InternshipPortal from './components/InternshipPortal';
 import ProfileView from './components/ProfileView';
 import UniVaultLoader from './components/UniVaultLoader';
+import { useAuth } from './context/AuthContext';
 
 import type { NavSection, Transaction, Scholarship, InternshipApplication, UserProfile } from './types';
 import {
@@ -87,10 +88,40 @@ const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  // Authentication & Onboarding States
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // Authentication & Onboarding States via useAuth
+  const { user, login, signup, logout, registerSession, completeProfile } = useAuth();
+  const isAuthenticated = !!user;
   const [isOnboarded, setIsOnboarded] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+
+  // Sync profile details when backend updates user session
+  useEffect(() => {
+    if (user) {
+      const fallbackName = user.displayName || user.email?.split('@')[0] || 'Student';
+      const fallbackUserId = user.email?.split('@')[0] || user.uid;
+      
+      registerSession(fallbackName, fallbackUserId)
+        .then((res) => {
+          if (res.success && res.user) {
+            const dbUser = res.user;
+            setProfile({
+              name: dbUser.name,
+              category: dbUser.reservationCategory || 'General',
+              income: dbUser.familyIncomeLimit || 'No Limit',
+              cgpa: dbUser.academicCGPA || 0.0,
+              state: dbUser.homeStateAffiliation || 'Delhi',
+            });
+            setMonthlyBudget(dbUser.monthlyBudgetLimit || 20000);
+            setIsOnboarded(dbUser.profileCompleted);
+          }
+        })
+        .catch((err) => {
+          console.error('Session registration auto-sync failed:', err);
+        });
+    } else {
+      setIsOnboarded(false);
+    }
+  }, [user]);
 
   // Auth Form Inputs
   const [authName, setAuthName] = useState('');
@@ -192,7 +223,7 @@ const App: React.FC = () => {
   };
 
   // Auth Submit Handler
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
 
@@ -210,27 +241,19 @@ const App: React.FC = () => {
       return;
     }
 
-    if (authMode === 'login') {
-      // Simulate Successful Login for existing user
-      setProfile(initialProfile);
-      setIsAuthenticated(true);
-      setIsOnboarded(true); // already onboarded in mock database
-    } else {
-      // Simulate Successful Signup for a new user -> requires onboarding config
-      setProfile({
-        name: authName.trim(),
-        category: 'General',
-        income: 'No Limit',
-        cgpa: 0.0,
-        state: 'Delhi',
-      });
-      setIsAuthenticated(true);
-      setIsOnboarded(false); // redirects to step 2 onboarding wizard
+    try {
+      if (authMode === 'login') {
+        await login(authUserId, authPassword);
+      } else {
+        await signup(authName.trim(), authUserId, authPassword);
+      }
+    } catch (err: any) {
+      setAuthError(err.message || 'Authentication process failed.');
     }
   };
 
   // Onboarding Submit Handler
-  const handleOnboardSubmit = (e: React.FormEvent) => {
+  const handleOnboardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setOnboardError('');
 
@@ -248,16 +271,30 @@ const App: React.FC = () => {
       return;
     }
 
-    // Save onboarding details into the profile state
-    setProfile({
-      name: profile.name,
-      category: onboardCategory,
-      income: onboardIncome,
-      cgpa: gpa,
-      state: onboardState.trim(),
-    });
+    try {
+      const res = await completeProfile({
+        academicCGPA: gpa,
+        familyIncomeLimit: onboardIncome,
+        reservationCategory: onboardCategory,
+        homeStateAffiliation: onboardState.trim(),
+        monthlyBudgetLimit: monthlyBudget,
+      });
 
-    setIsOnboarded(true);
+      if (res.success && res.user) {
+        const dbUser = res.user;
+        setProfile({
+          name: dbUser.name,
+          category: dbUser.reservationCategory || 'General',
+          income: dbUser.familyIncomeLimit || 'No Limit',
+          cgpa: dbUser.academicCGPA || 0.0,
+          state: dbUser.homeStateAffiliation || 'Delhi',
+        });
+        setMonthlyBudget(dbUser.monthlyBudgetLimit || 20000);
+        setIsOnboarded(true);
+      }
+    } catch (err: any) {
+      setOnboardError(err.message || 'Failed to update profile onboarding data.');
+    }
   };
 
   // Route Content Renderer
@@ -572,10 +609,7 @@ const App: React.FC = () => {
         profile={profile}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
-        onLogout={() => {
-          setIsAuthenticated(false);
-          setIsOnboarded(false);
-        }}
+        onLogout={logout}
       />
 
       {/* Main viewport area */}

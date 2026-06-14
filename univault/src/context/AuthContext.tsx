@@ -1,13 +1,15 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth,
   onAuthStateChanged,
-  signInWithPopup,
-  GoogleAuthProvider,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
   signOut
 } from 'firebase/auth';
-import type { User as FirebaseUser } from 'firebase/auth';
+
+const API_URL = 'http://localhost:5000/api';
 
 // Web client Firebase configuration fueled by environment variables
 const firebaseConfig = {
@@ -19,73 +21,221 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Initialize Firebase App
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const googleProvider = new GoogleAuthProvider();
+// Check if Firebase configs are available
+const isFirebaseConfigured = !!firebaseConfig.apiKey;
+
+let auth: any = null;
+if (isFirebaseConfigured) {
+  try {
+    const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+    auth = getAuth(app);
+  } catch (err) {
+    console.error('Firebase Auth initialization error:', err);
+  }
+}
+
+interface AppUser {
+  uid: string;
+  email?: string | null;
+  displayName?: string | null;
+}
 
 interface AuthContextType {
-  user: FirebaseUser | null;
+  user: AppUser | null;
   loading: boolean;
-  loginWithGoogle: () => Promise<void>;
+  login: (userId: string, password: string) => Promise<AppUser>;
+  signup: (name: string, userId: string, password: string) => Promise<AppUser>;
   logout: () => Promise<void>;
-  getIdToken: () => Promise<string | null>;
+  registerSession: (name?: string, userId?: string) => Promise<any>;
+  completeProfile: (profileData: {
+    academicCGPA: number;
+    familyIncomeLimit: string;
+    reservationCategory: string;
+    homeStateAffiliation: string;
+    monthlyBudgetLimit?: number;
+  }) => Promise<any>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
-    // Listen for authentication state transitions
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      setUser(firebaseUser);
+    if (auth) {
+      const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+        if (firebaseUser) {
+          const idToken = await firebaseUser.getIdToken();
+          setToken(idToken);
+          setUser({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            displayName: firebaseUser.displayName,
+          });
+        } else {
+          setToken(null);
+          setUser(null);
+        }
+        setLoading(false);
+      });
+      return () => unsubscribe();
+    } else {
+      // Offline/Mock Dev Mode
+      const storedUser = localStorage.getItem('univault_user');
+      if (storedUser) {
+        setUser(JSON.parse(storedUser));
+        setToken('univault-secret-mock-token-998877');
+      }
       setLoading(false);
-    });
-
-    return () => unsubscribe();
+    }
   }, []);
 
-  const loginWithGoogle = async (): Promise<void> => {
+  const login = async (userId: string, password: string): Promise<AppUser> => {
     setLoading(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      if (auth) {
+        // Firebase real Auth
+        const email = userId.includes('@') ? userId : `${userId}@univault.mock`;
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        const firebaseUser = credential.user;
+        const idToken = await firebaseUser.getIdToken();
+        setToken(idToken);
+        const appUser = {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          displayName: firebaseUser.displayName,
+        };
+        setUser(appUser);
+        return appUser;
+      } else {
+        // Mock Auth Flow
+        const appUser = {
+          uid: 'user-rishabh-1234',
+          email: userId.includes('@') ? userId : `${userId}@univault.mock`,
+          displayName: 'Rishabh Patel',
+        };
+        localStorage.setItem('univault_user', JSON.stringify(appUser));
+        setToken('univault-secret-mock-token-998877');
+        setUser(appUser);
+        return appUser;
+      }
     } catch (error) {
-      console.error('Firebase Auth sign-in popup error:', error);
-      setLoading(false);
+      console.error('Login error:', error);
       throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signup = async (name: string, userId: string, password: string): Promise<AppUser> => {
+    setLoading(true);
+    try {
+      if (auth) {
+        // Firebase real Auth
+        const email = userId.includes('@') ? userId : `${userId}@univault.mock`;
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        const firebaseUser = credential.user;
+        await updateProfile(firebaseUser, { displayName: name });
+        const idToken = await firebaseUser.getIdToken();
+        setToken(idToken);
+        const appUser = {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          displayName: name,
+        };
+        setUser(appUser);
+        return appUser;
+      } else {
+        // Mock Auth Flow
+        const appUser = {
+          uid: `mock-uid-${Date.now()}`,
+          email: userId.includes('@') ? userId : `${userId}@univault.mock`,
+          displayName: name,
+        };
+        localStorage.setItem('univault_user', JSON.stringify(appUser));
+        setToken('univault-secret-mock-token-998877');
+        setUser(appUser);
+        return appUser;
+      }
+    } catch (error) {
+      console.error('Signup error:', error);
+      throw error;
+    } finally {
+      setLoading(false);
     }
   };
 
   const logout = async (): Promise<void> => {
     setLoading(true);
     try {
-      await signOut(auth);
+      if (auth) {
+        await signOut(auth);
+      } else {
+        localStorage.removeItem('univault_user');
+      }
+      setUser(null);
+      setToken(null);
     } catch (error) {
-      console.error('Firebase Auth sign-out error:', error);
+      console.error('Logout error:', error);
+    } finally {
       setLoading(false);
-      throw error;
     }
   };
 
-  const getIdToken = async (): Promise<string | null> => {
-    if (!user) return null;
-    try {
-      return await user.getIdToken();
-    } catch (error) {
-      console.error('Error fetching ID token from Firebase user:', error);
-      return null;
+  const registerSession = async (name?: string, userId?: string): Promise<any> => {
+    const currentToken = token || 'univault-secret-mock-token-998877';
+    const response = await fetch(`${API_URL}/auth/register-session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${currentToken}`,
+      },
+      body: JSON.stringify({ name, userId }),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.message || 'Session registration failed');
     }
+
+    return response.json();
+  };
+
+  const completeProfile = async (profileData: {
+    academicCGPA: number;
+    familyIncomeLimit: string;
+    reservationCategory: string;
+    homeStateAffiliation: string;
+    monthlyBudgetLimit?: number;
+  }): Promise<any> => {
+    const currentToken = token || 'univault-secret-mock-token-998877';
+    const response = await fetch(`${API_URL}/auth/complete-profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${currentToken}`,
+      },
+      body: JSON.stringify(profileData),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.message || 'Profile completion failed');
+    }
+
+    return response.json();
   };
 
   const value: AuthContextType = {
     user,
     loading,
-    loginWithGoogle,
+    login,
+    signup,
     logout,
-    getIdToken,
+    registerSession,
+    completeProfile,
   };
 
   return (

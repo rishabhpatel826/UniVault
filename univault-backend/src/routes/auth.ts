@@ -68,4 +68,61 @@ router.post(
   }
 );
 
+// PUT /api/auth/complete-profile
+router.put(
+  '/complete-profile',
+  verifyStudentToken,
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+      const firebaseUid = req.user?.firebaseUid || req.user?.firebaseId;
+
+      if (!firebaseUid) {
+        res.status(401).json({
+          success: false,
+          message: 'Unauthorized: Decoded token missing Firebase UID mapping',
+        });
+        return;
+      }
+
+      const { academicCGPA, familyIncomeLimit, reservationCategory, homeStateAffiliation, monthlyBudgetLimit } = req.body;
+
+      // Find user and update profile data
+      const updatedUser = await User.findOneAndUpdate(
+        { firebaseUid },
+        {
+          $set: {
+            academicCGPA,
+            familyIncomeLimit,
+            reservationCategory,
+            homeStateAffiliation,
+            monthlyBudgetLimit: monthlyBudgetLimit || 20000,
+            profileCompleted: true,
+          },
+        },
+        { new: true, runValidators: true }
+      );
+
+      if (!updatedUser) {
+        res.status(404).json({
+          success: false,
+          message: 'User profile not found',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Student profile onboarding completed successfully',
+        user: updatedUser,
+      });
+    } catch (error: any) {
+      res.status(500).json({
+        success: false,
+        message: 'Internal Server Error during profile completion',
+        error: error.message,
+      });
+    }
+  }
+);
+
 export default router;
