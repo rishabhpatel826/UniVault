@@ -17,9 +17,9 @@ const getGeminiClient = () => {
 export const addExpense = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { amount, category, date, description, title } = req.body;
-    const firebaseId = req.user?.firebaseId;
+    const firebaseUid = req.user?.firebaseUid || req.user?.firebaseId;
 
-    if (!firebaseId) {
+    if (!firebaseUid) {
       res.status(401).json({ success: false, message: 'Unauthorized: User missing from token payload' });
       return;
     }
@@ -35,7 +35,7 @@ export const addExpense = async (req: AuthRequest, res: Response): Promise<void>
     }
 
     // 1. Fetch User document to ensure they exist and map their database _id
-    const student = await User.findOne({ firebaseId });
+    const student = await User.findOne({ firebaseUid });
     if (!student) {
       res.status(404).json({ success: false, message: 'Student user document not found' });
       return;
@@ -68,21 +68,21 @@ export const addExpense = async (req: AuthRequest, res: Response): Promise<void>
 // GET /summary
 export const getExpenseSummary = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const firebaseId = req.user?.firebaseId;
+    const firebaseUid = req.user?.firebaseUid || req.user?.firebaseId;
 
-    if (!firebaseId) {
+    if (!firebaseUid) {
       res.status(401).json({ success: false, message: 'Unauthorized: User missing from token payload' });
       return;
     }
 
     // 1. Find User to fetch their configured monthly budget limit
-    const student = await User.findOne({ firebaseId });
+    const student = await User.findOne({ firebaseUid });
     if (!student) {
       res.status(404).json({ success: false, message: 'Student user document not found' });
       return;
     }
 
-    const budgetLimit = student.monthlyBudgetLimit;
+    const budgetLimit = student.monthlyBudgetLimit || 20000;
 
     // 2. Fetch expenses from DB belonging to this user
     const expenses = await Expense.find({ userId: student._id });
@@ -127,21 +127,21 @@ export const getExpenseSummary = async (req: AuthRequest, res: Response): Promis
 // GET /ai-advice
 export const getAiAdvice = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const firebaseId = req.user?.firebaseId;
+    const firebaseUid = req.user?.firebaseUid || req.user?.firebaseId;
 
-    if (!firebaseId) {
+    if (!firebaseUid) {
       res.status(401).json({ success: false, message: 'Unauthorized: User missing from token payload' });
       return;
     }
 
     // 1. Fetch Student User details
-    const student = await User.findOne({ firebaseId });
+    const student = await User.findOne({ firebaseUid });
     if (!student) {
       res.status(404).json({ success: false, message: 'Student user document not found' });
       return;
     }
 
-    const budgetLimit = student.monthlyBudgetLimit;
+    const budgetLimit = student.monthlyBudgetLimit || 20000;
 
     // 2. Fetch recent student transactions
     const expenses = await Expense.find({ userId: student._id })

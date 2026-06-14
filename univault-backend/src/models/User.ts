@@ -1,21 +1,22 @@
 import { Schema, model, Document } from 'mongoose';
 
 export interface IUser extends Document {
-  firebaseId: string;
+  firebaseUid: string;
   name: string;
-  email: string;
-  enrollmentNo?: string;
-  branch: string;
-  cgpa: number;
-  category: 'General' | 'OBC' | 'SC' | 'ST';
-  monthlyBudgetLimit: number;
+  userId: string;
+  profileCompleted: boolean;
+  academicCGPA?: number;
+  familyIncomeLimit?: string;
+  reservationCategory?: string;
+  homeStateAffiliation?: string;
+  monthlyBudgetLimit?: number;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const userSchema = new Schema<IUser>(
   {
-    firebaseId: {
+    firebaseUid: {
       type: String,
       required: true,
       unique: true,
@@ -25,29 +26,30 @@ const userSchema = new Schema<IUser>(
       type: String,
       required: true,
     },
-    email: {
+    userId: {
       type: String,
       required: true,
+      unique: true,
     },
-    enrollmentNo: {
-      type: String,
+    profileCompleted: {
+      type: Boolean,
+      default: false,
     },
-    branch: {
-      type: String,
-      required: true,
-    },
-    cgpa: {
+    academicCGPA: {
       type: Number,
-      required: true,
     },
-    category: {
+    familyIncomeLimit: {
       type: String,
-      required: true,
-      enum: ['General', 'OBC', 'SC', 'ST'],
+    },
+    reservationCategory: {
+      type: String,
+    },
+    homeStateAffiliation: {
+      type: String,
     },
     monthlyBudgetLimit: {
       type: Number,
-      default: 5000,
+      default: 20000,
     },
   },
   {

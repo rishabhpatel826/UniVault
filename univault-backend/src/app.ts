@@ -7,6 +7,8 @@ import scholarshipRouter from './routes/scholarships';
 import expenseRouter from './routes/expenses';
 import internshipRouter from './routes/internships';
 
+import authRouter from './routes/auth';
+
 // Configure environment variables
 dotenv.config();
 
@@ -21,6 +23,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routing Prefix Declarations
+app.use('/api/auth', authRouter);
 app.use('/api/scholarships', scholarshipRouter);
 app.use('/api/expenses', expenseRouter);
 app.use('/api/internships', internshipRouter);

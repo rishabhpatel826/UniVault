@@ -26,6 +26,7 @@ initializeFirebaseAdmin();
 export interface AuthRequest extends Request {
   user?: {
     firebaseId: string;
+    firebaseUid?: string;
     email?: string;
   };
 }
@@ -56,6 +57,7 @@ export const verifyStudentToken = async (
     if (isMockToken) {
       req.user = {
         firebaseId: 'user-rishabh-1234',
+        firebaseUid: 'user-rishabh-1234',
         email: 'rishabh.patel@university.edu',
       };
       next();
@@ -73,6 +75,7 @@ export const verifyStudentToken = async (
     const decodedToken = await getAuth().verifyIdToken(token);
     req.user = {
       firebaseId: decodedToken.uid,
+      firebaseUid: decodedToken.uid,
       email: decodedToken.email,
     };
     next();

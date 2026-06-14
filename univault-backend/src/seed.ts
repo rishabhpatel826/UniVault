@@ -23,13 +23,14 @@ const seedDatabase = async () => {
     // 2. Insert dummy student User
     console.log('👤 Seeding mock student profile...');
     const dummyUser = await User.create({
-      firebaseId: 'user-rishabh-1234',
+      firebaseUid: 'user-rishabh-1234',
       name: 'Rishabh Patel',
-      email: 'rishabh.patel@university.edu',
-      enrollmentNo: 'EN19CS4001',
-      branch: 'Computer Science & Engineering',
-      cgpa: 8.5,
-      category: 'OBC',
+      userId: 'rishabh.patel@university.edu',
+      profileCompleted: true,
+      academicCGPA: 8.5,
+      familyIncomeLimit: '< 8.0 LPA',
+      reservationCategory: 'OBC',
+      homeStateAffiliation: 'Delhi',
       monthlyBudgetLimit: 20000,
     });
     console.log(`👤 Dummy student user saved. ID: ${dummyUser._id}`);
